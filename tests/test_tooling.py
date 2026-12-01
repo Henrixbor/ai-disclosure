@@ -86,6 +86,22 @@ class AssessmentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.assess(kind="chatbot", direct_ai_interaction="true")
 
+    def test_needs_review_names_the_fact_to_resolve(self):
+        unevidenced = {k: v for k, v in self.item.items() if k != "evidence"}
+        self.assertEqual(policy.decide(unevidenced)["resolve"], "evidence")
+        cases = [({"applicable": None}, "applicable"),
+                 ({"origin": "unknown"}, "origin"), ({"public_interest": None}, "public_interest"),
+                 ({"kind": "image"}, "deepfake"), ({"kind": "chatbot"}, "direct_ai_interaction"),
+                 ({"kind": "other"}, None)]
+        for updates, field in cases:
+            row = self.assess(**updates)
+            self.assertEqual((row["status"], row["resolve"]), ("needs_review", field), updates)
+        self.assertIsNone(self.assess()["resolve"])
+        items = [dict(self.item, id="a"), dict(self.item, id="b", origin="human"),
+                 dict(self.item, id="c", applicable=None)]
+        counts = policy.assess({"version": 1, "role": "publisher", "items": items})["counts"]
+        self.assertEqual(counts, {"disclose": 1, "needs_review": 1, "no_publisher_label": 1})
+
     def test_provider_role_never_looks_complete(self):
         for role in ("provider", "both", "unknown"):
             result = policy.assess({"version": 1, "role": role, "items": [self.item]})

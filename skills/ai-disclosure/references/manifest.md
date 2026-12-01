@@ -1,6 +1,6 @@
 # Minimal publisher assessment input
 
-Run `python3 <skill-directory>/scripts/assess.py PATH`. Python 3.9+, no dependencies or network calls. Output is JSON. Exit 0 means all supplied records have a supported assessment; 1 means review is needed; 2 means invalid input. **None means the site is compliant or fixed.**
+Run `python3 <skill-directory>/scripts/assess.py PATH`. Python 3.9+, no dependencies or network calls. Output is JSON. `counts` totals the statuses. Each result has `status` (`disclose`, `exception_declared`, `no_publisher_label`, `outside_declared_scope` or `needs_review`), a `reason`, a `presentation` for required notices, and `resolve`: the manifest field to establish next for a `needs_review` item (null when none applies). Exit 0 means all supplied records have a supported assessment; 1 means review is needed; 2 means invalid input. **None means the site is compliant or fixed.**
 
 ```json
 {
@@ -36,12 +36,10 @@ Each item requires unique nonempty `id`, nonempty `revision`, `kind` and `origin
 - `public_interest`: true/false/null for text; whether this is published to inform the public on matters of public interest.
 - `deepfake`: true/false/null for image/audio/video; result of contextual assessment.
 - Optional `creative_work`: true/false/null for media; an established qualifying creative-work assessment.
+- `direct_ai_interaction`: true/false/null for `chatbot`; true only when evidence of the actual system and user flow shows users interact directly with an AI system. Anything else stays `needs_review`; the helper never infers it from the widget's code origin or grants the obvious-interaction exception.
+- `audio_deepfake`: true/false/null for video in the experimental HTML player; whether the soundtrack is a deepfake (controls the spoken notice).
 - Optional `review`: exact fields shown above. The tool checks version equality, a true substantive-human-review declaration and nonempty editorial-responsibility entity. It cannot establish that the review occurred. Use only for text; publish appropriate editorial contact separately.
 
 Unknown optional facts use null or omission. No extra fields are accepted: this catches misspelled decisions rather than silently applying defaults. Store fuller provenance, dates and integration coverage in the project's own content records or report. Resolve inherited collection facts into these records before assessment.
 
 This deliberately narrow tool does not infer legal facts, implement notices, inspect a site, verify exports, implement provider marking, grant a chatbot exception, or support every Article 50 case. The agent handles supported edits and documents the remaining gaps.
-
-For the experimental HTML video player, declare `audio_deepfake` (boolean): whether the video contains deepfake audio. This controls the spoken-notice requirement and is a declared fact, not an audio detector result.
-
-For chat interaction presentation, declare `direct_ai_interaction: true` only when supported by evidence of the actual system and user flow. Missing/false/null remains unresolved. The helper does not infer this from the origin of the widget’s source code or grant the obvious-interaction exception.

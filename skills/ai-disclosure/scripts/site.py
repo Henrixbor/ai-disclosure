@@ -350,8 +350,11 @@ def plan_documents(root, declared, docs, found, inject_assets=True):
                 source = source[:match.start()] + '<link rel="stylesheet" href="' + css_url + '">\n' + player_script + source[match.start():]
         edits[relative] = source
     result["inventory"] = found
-    result["ready_to_render"] = not (found["gaps"] or result["role_gaps"] or any(
-        row["status"] == "needs_review" for row in result["results"]))
+    result["blocking"] = (
+        [(gap.get("file") or gap.get("id") or "page") + ": " + gap["reason"] for gap in found["gaps"]] + result["role_gaps"]
+        + [row["id"] + ": " + row["reason"] + ("; set " + row["resolve"] if row["resolve"] else "")
+           for row in result["results"] if row["status"] == "needs_review"])
+    result["ready_to_render"] = not result["blocking"]
     result["visual_verification_required"] = True
     return result, edits
 

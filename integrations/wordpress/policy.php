@@ -62,26 +62,26 @@ function validate($data): void {
 }
 
 function decide(object $item): array {
-    $result = static function (string $status, string $reason, ?string $presentation = null) use ($item): array {
+    $result = static function (string $status, string $reason, ?string $presentation = null, ?string $resolve = null) use ($item): array {
         return ['id' => $item->id, 'revision' => $item->revision, 'status' => $status,
-            'reason' => $reason, 'presentation' => $presentation];
+            'reason' => $reason, 'presentation' => $presentation, 'resolve' => $resolve];
     };
     if ($item->kind === 'other') return $result('needs_review', 'Unsupported surface or content type');
-    if (!nonempty($item->evidence ?? null)) return $result('needs_review', 'Supply evidence for declared origin and scope facts');
-    if (!isset($item->applicable)) return $result('needs_review', 'Establish jurisdiction, role and temporal scope');
+    if (!nonempty($item->evidence ?? null)) return $result('needs_review', 'Supply evidence for declared origin and scope facts', null, 'evidence');
+    if (!isset($item->applicable)) return $result('needs_review', 'Establish jurisdiction, role and temporal scope', null, 'applicable');
     if ($item->applicable === false) return $result('outside_declared_scope', 'Based on supplied scope evidence, not independently verified');
     if ($item->kind === 'chatbot') {
         if (($item->direct_ai_interaction ?? null) !== true) {
-            return $result('needs_review', 'Establish direct AI interaction; this helper does not grant obvious-interaction exceptions');
+            return $result('needs_review', 'Establish direct AI interaction; this helper does not grant obvious-interaction exceptions', null, 'direct_ai_interaction');
         }
         return $result('disclose', 'Direct AI interaction declared; render an explicit interaction notice',
             'Visible at session start before conversation or composer; retain on resumed sessions');
     }
     if ($item->kind === 'code') return $result('no_publisher_label', 'Source-code authorship alone is not displayed-content disclosure');
-    if ($item->origin === 'unknown') return $result('needs_review', 'Unknown origin must not become a guessed label or exemption');
+    if ($item->origin === 'unknown') return $result('needs_review', 'Unknown origin must not become a guessed label or exemption', null, 'origin');
     if ($item->origin === 'human') return $result('no_publisher_label', 'Based on supplied human-origin evidence');
     if ($item->kind === 'text') {
-        if (!isset($item->public_interest)) return $result('needs_review', 'Assess publication purpose and public-interest subject matter');
+        if (!isset($item->public_interest)) return $result('needs_review', 'Assess publication purpose and public-interest subject matter', null, 'public_interest');
         if ($item->public_interest === false) return $result('no_publisher_label', 'Outside declared public-interest text test');
         $review = $item->review ?? new \stdClass();
         if (($review->revision ?? null) === $item->revision && ($review->substantive_human_review ?? null) === true
@@ -91,7 +91,7 @@ function decide(object $item): array {
         return $result('disclose', 'In-scope AI public-interest text without a current declared review exception',
             'Label at publication headline/start; retain required visibility');
     }
-    if (!isset($item->deepfake)) return $result('needs_review', 'Assess resemblance and misleading authenticity in context');
+    if (!isset($item->deepfake)) return $result('needs_review', 'Assess resemblance and misleading authenticity in context', null, 'deepfake');
     if ($item->deepfake === false) return $result('no_publisher_label', 'Outside declared deepfake test; provider duties are separate');
     if (($item->creative_work ?? null) === true) return $result('disclose', 'Qualifying creative-work treatment declared; disclosure still required',
         'Tailored contextual disclosure by first exposure; check modality and Code conditions');
@@ -105,8 +105,16 @@ function decide(object $item): array {
 
 function assess($data): array {
     validate($data);
+    $results = array_map(__NAMESPACE__ . '\\decide', $data->items);
     return ['policy' => POLICY, 'basis' => 'declared facts only', 'implementation_verified' => false,
         'inventory_completeness_verified' => false,
         'role_gaps' => $data->role === 'publisher' ? [] : ['Provider or unresolved roles require separate assessment; marking is not implemented'],
-        'results' => array_map(__NAMESPACE__ . '\\decide', $data->items)];
+        'counts' => counts($results), 'results' => $results];
+}
+
+function counts(array $results): array {
+    $totals = [];
+    foreach ($results as $row) $totals[$row['status']] = ($totals[$row['status']] ?? 0) + 1;
+    ksort($totals, SORT_STRING);
+    return $totals;
 }

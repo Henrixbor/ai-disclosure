@@ -56,32 +56,34 @@ def validate(data):
 
 
 def decide(item):
-    def result(status, reason, presentation=None):
-        return {"id": item["id"], "revision": item["revision"],
-                "status": status, "reason": reason, "presentation": presentation}
+    def result(status, reason, presentation=None, resolve=None):
+        return {"id": item["id"], "revision": item["revision"], "status": status,
+                "reason": reason, "presentation": presentation, "resolve": resolve}
 
     if item["kind"] == "other":
         return result("needs_review", "Unsupported surface or content type")
     if not nonempty(item.get("evidence")):
-        return result("needs_review", "Supply evidence for declared origin and scope facts")
+        return result("needs_review", "Supply evidence for declared origin and scope facts", resolve="evidence")
     if item.get("applicable") is None:
-        return result("needs_review", "Establish jurisdiction, role and temporal scope")
+        return result("needs_review", "Establish jurisdiction, role and temporal scope", resolve="applicable")
     if item["applicable"] is False:
         return result("outside_declared_scope", "Based on supplied scope evidence, not independently verified")
     if item["kind"] == "chatbot":
         if item.get("direct_ai_interaction") is not True:
-            return result("needs_review", "Establish direct AI interaction; this helper does not grant obvious-interaction exceptions")
+            return result("needs_review", "Establish direct AI interaction; this helper does not grant obvious-interaction exceptions",
+                          resolve="direct_ai_interaction")
         return result("disclose", "Direct AI interaction declared; render an explicit interaction notice",
                       "Visible at session start before conversation or composer; retain on resumed sessions")
     if item["kind"] == "code":
         return result("no_publisher_label", "Source-code authorship alone is not displayed-content disclosure")
     if item["origin"] == "unknown":
-        return result("needs_review", "Unknown origin must not become a guessed label or exemption")
+        return result("needs_review", "Unknown origin must not become a guessed label or exemption", resolve="origin")
     if item["origin"] == "human":
         return result("no_publisher_label", "Based on supplied human-origin evidence")
     if item["kind"] == "text":
         if item.get("public_interest") is None:
-            return result("needs_review", "Assess publication purpose and public-interest subject matter")
+            return result("needs_review", "Assess publication purpose and public-interest subject matter",
+                          resolve="public_interest")
         if item["public_interest"] is False:
             return result("no_publisher_label", "Outside declared public-interest text test")
         review = item.get("review", {})
@@ -92,7 +94,7 @@ def decide(item):
         return result("disclose", "In-scope AI public-interest text without a current declared review exception",
                       "Label at publication headline/start; retain required visibility")
     if item.get("deepfake") is None:
-        return result("needs_review", "Assess resemblance and misleading authenticity in context")
+        return result("needs_review", "Assess resemblance and misleading authenticity in context", resolve="deepfake")
     if item["deepfake"] is False:
         return result("no_publisher_label", "Outside declared deepfake test; provider duties are separate")
     if item.get("creative_work") is True:
@@ -106,6 +108,13 @@ def decide(item):
     return result("disclose", "In-scope deepfake declared", presentation[item["kind"]])
 
 
+def counts(results):
+    totals = {}
+    for row in results:
+        totals[row["status"]] = totals.get(row["status"], 0) + 1
+    return dict(sorted(totals.items()))
+
+
 def assess(data):
     validate(data)
     results = [decide(item) for item in data["items"]]
@@ -114,7 +123,7 @@ def assess(data):
         gaps.append("Provider or unresolved roles require separate assessment; marking is not implemented")
     return {"policy": POLICY, "basis": "declared facts only",
             "implementation_verified": False, "inventory_completeness_verified": False,
-            "role_gaps": gaps, "results": results}
+            "role_gaps": gaps, "counts": counts(results), "results": results}
 
 
 def main():

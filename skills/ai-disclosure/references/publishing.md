@@ -34,7 +34,7 @@ This adapter renders local, static article and image disclosures. An experimenta
 </figure>
 ```
 
-Use stable distinct IDs for independently encountered assets. The comment is a build slot, not a visible disclosure by itself. Preserve it in pre-publication HTML (disable comment stripping until this tool runs). A human-origin/exempt item may use the same template: no visible label is emitted. Never place image slots under media or article slots after body text. The adapter adds its stylesheet, which the site's Content Security Policy must permit. Host CSS can affect visibility; browser tests remain required.
+Mark purely decorative images (logos, icons, ornaments) with `data-ai-ignore="decorative"` and an empty `alt=""`; the inventory lists them as exclusions instead of gaps. Use stable distinct IDs for independently encountered assets. The comment is a build slot, not a visible disclosure by itself. Preserve it in pre-publication HTML (disable comment stripping until this tool runs). A human-origin/exempt item may use the same template: no visible label is emitted. Never place image slots under media or article slots after body text. The adapter adds its stylesheet, which the site's Content Security Policy must permit. Host CSS can affect visibility; browser tests remain required.
 
 ## Inventory existing output
 
@@ -65,7 +65,7 @@ python3 <skill-directory>/scripts/site.py build --root dist --manifest ai-disclo
 
 `plan` never writes. `build` refuses an existing destination, source symlinks, stale facts, unresolved assessments and unsupported required rendering. It stages the site locally before moving it into the new destination; it does not deploy. Input must already be a public build directory; do not point it at a repository containing secrets. Dotfiles are omitted, but that is not a secret scanner. Retain original source assets; the tool does not modify media metadata or implement provider marking.
 
-JSON evidence goes to stdout; redirect it to a private CI artifact outside public output. Exit 0 means the requested operation succeeded, 1 means gaps remain, 2 means input/operation error. Build output still needs browser checks for visibility, placement, no-JavaScript behaviour, direct links and the production stylesheet/CSP. Review substantive policy changes separately.
+JSON evidence goes to stdout; redirect it to a private CI artifact outside public output. Exit 0 means the requested operation succeeded, 1 means gaps remain (listed in `blocking`), 2 means input/operation error. Build output still needs browser checks for visibility, placement, no-JavaScript behaviour, direct links and the production stylesheet/CSP. Review substantive policy changes separately.
 
 ## Integrate into existing frameworks and CMSs
 
